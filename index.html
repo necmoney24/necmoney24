@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nec Money 24 — Admin Panel</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+    .card { max-width: 900px; margin: 0 auto; background: #1e293b; border-radius: 12px; padding: 20px; }
+    .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .badge { background: #0ea5e9; color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+    input, button { padding: 10px 14px; border-radius: 8px; border: none; font-size: 14px; }
+    input { background: #0f172a; color: #fff; border: 1px solid #334155; }
+    button { cursor: pointer; background: #22c55e; color: #052e16; font-weight: bold; }
+    button.reject { background: #ef4444; color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+    th, td { padding: 10px; border-bottom: 1px solid #334155; text-align: left; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div>
+        <h2 style="margin:0;">Nec Money 24 — Admin Panel</h2>
+        <small>bKash / Nagad Receiving: <b>01867556298</b></small>
+      </div>
+      <span class="badge">Local Server</span>
+    </div>
+
+    <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+      <input id="pinInput" type="password" placeholder="Admin PIN (যেমন: 246810)" />
+      <button onclick="loadRequests()">লগইন ও লোড</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>User</th>
+          <th>Method</th>
+          <th>Amount</th>
+          <th>TrxID</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="7">PIN দিয়ে লোড করুন</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    function getPin() {
+      return document.getElementById('pinInput').value.trim();
+    }
+    async function loadRequests() {
+      const pin = getPin();
+      const res = await fetch('/api/requests', { headers: { 'x-admin-pin': pin } });
+      const tbody = document.getElementById('rows');
+      if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="7">ভুল PIN বা সার্ভার চালু নেই</td></tr>';
+        return;
+      }
+      const data = await res.json();
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="7">কোনো রিকোয়েস্ট নেই</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(r => `
+        <tr>
+          <td>${r.id}</td>
+          <td>${r.user || '-'}</td>
+          <td>${r.method || '-'}</td>
+          <td>${r.amount || 0}</td>
+          <td>${r.trxId || '-'}</td>
+          <td>${r.status}</td>
+          <td>
+            <button onclick="decide('${r.id}', 'approved')">Approve</button>
+            <button class="reject" onclick="decide('${r.id}', 'rejected')">Reject</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+    async function decide(id, status) {
+      const pin = getPin();
+      const res = await fetch(`/api/requests/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) loadRequests();
+    }
+  </script>
+</body>
+</html>
