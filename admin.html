@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nec Money 24 - Admin Panel</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+    .box { max-width: 900px; margin: 0 auto; background: #1e293b; padding: 20px; border-radius: 10px; }
+    input, button { padding: 10px 14px; border-radius: 6px; border: 0; font-size: 15px; }
+    button { background: #22c55e; color: #052e16; font-weight: bold; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; background: #0f172a; }
+    th, td { border: 1px solid #334155; padding: 10px; text-align: left; font-size: 14px; }
+    .meta { color: #94a3b8; font-size: 13px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Nec Money 24 — Admin Panel</h2>
+    <div class="meta">Receiving Number: 01867556298</div>
+
+    <div id="loginBox">
+      <input type="password" id="pinInput" placeholder="Admin PIN (246810)" />
+      <button onclick="loadRequests()">Login</button>
+      <p id="statusMsg"></p>
+    </div>
+
+    <div id="panelBox" style="display:none;">
+      <button onclick="loadRequests()">Refresh</button>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>User</th>
+            <th>Method</th>
+            <th>Receiving</th>
+            <th>Amount</th>
+            <th>TrxID</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let currentPin = '';
+    async function loadRequests() {
+      const pin = document.getElementById('pinInput').value.trim() || currentPin;
+      const res = await fetch('/api/requests', { headers: { 'x-admin-pin': pin } });
+      if (!res.ok) {
+        document.getElementById('statusMsg').textContent = 'PIN ভুল বা সার্ভার রেসপন্স করছে না।';
+        return;
+      }
+      currentPin = pin;
+      document.getElementById('loginBox').style.display = 'none';
+      document.getElementById('panelBox').style.display = 'block';
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (data.requests || []);
+      document.getElementById('rows').innerHTML = list.map(r => `
+        <tr>
+          <td>${r.id || ''}</td>
+          <td>${r.user || ''}</td>
+          <td>${r.method || ''}</td>
+          <td>${r.receivingNumber || '01867556298'}</td>
+          <td>${r.amount || ''}</td>
+          <td>${r.trxId || ''}</td>
+          <td>${r.status || 'Pending'}</td>
+          <td>
+            <button onclick="updateStatus('${r.id}', 'Approved')">Approve</button>
+            <button style="background:#ef4444;color:#fff;" onclick="updateStatus('${r.id}', 'Rejected')">Reject</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function updateStatus(id, status) {
+      await fetch(`/api/requests/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-pin': currentPin },
+        body: JSON.stringify({ status })
+      });
+      loadRequests();
+    }
+  </script>
+</body>
+</html>
+
+
+
+
+
